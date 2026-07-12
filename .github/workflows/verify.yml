@@ -1,0 +1,38 @@
+name: verify
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-x86_64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends binutils gcc g++
+          python -m pip install --requirement requirements.txt pytest==8.4.2
+
+      - name: Create the protected AWD flag fixture
+        run: sudo sh -c 'umask 077; printf %s CI_AWD_SECRET > /flag'
+
+      - name: Run static checks
+        run: |
+          python -m py_compile patcher.py
+          git diff --check
+
+      - name: Run PIE, no-PIE, Landlock, seccomp and C++ unwind tests
+        run: pytest -v
